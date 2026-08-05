@@ -160,7 +160,7 @@
 	status = "okay";
 
 	dsi_panel {
-		status= "okay";
+		status= "disabled";
 
 		ACTIVE_WIDTH = <1920>;
 		HFP = <88>;
@@ -210,5 +210,6 @@
 		enable-gpio =  <&expander0 1 GPIO_ACTIVE_HIGH>;
 		reset-gpio =  <&expander0 7 GPIO_ACTIVE_LOW>;
 		i2c_bus = <2>;
+		status = "disabled";
 	};
 };

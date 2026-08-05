@@ -26,71 +26,97 @@
 /plugin/;
 
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
 
 / {
 	fragment@0 {
-
-		target-path = "/soc";
+		target-path = "/";
 
 		__overlay__ {
-			drm: drm {
-				dsi_panel {
-					status= "okay";
-
-					ACTIVE_WIDTH = <1920>;
-					HFP = <88>;
-					HSYNCWIDTH = <44>;
-					HBP = <148>;
-					ACTIVE_HEIGHT = <1080>;
-					VFP = <4>;
-					VSYNCWIDTH = <5>;
-					VBP = <36>;
-					FREQ = <148500>;
-					PIXEL_CLOCK = <148500>;
-
-					HTOTAL = <2200>;
-					Lanes = /bits/ 8 <4>;
-					Vid_mode = /bits/ 8 <2>;
-					virtual_chan = /bits/ 8 <0>;
-					Clk_Lane_Polarity = /bits/ 8 <0>;
-					Data_Lane_Polarity = /bits/ 8 <0>;
-					Recv_ack = /bits/ 8 <0>;
-					Loosely_18 = /bits/ 8 <0>;
-					H_polarity = /bits/ 8 <1>;
-					V_Polarity = /bits/ 8 <1>;
-					Data_Polarity = /bits/ 8 <1>;
-					Eotp_tx = /bits/ 8 <1>;
-					Eotp_rx = /bits/ 8 <0>;
-					non-Continuous_clk = /bits/ 8 <0>;
-					dpi_lp_cmd = /bits/ 8 <1>;
-					Color_coding = /bits/ 8 <5>;
-					Chunks = <0>;
-					Null_Pkt = <0>;
-					Byte_clk = <148500>;
-
-					command =  /bits/ 8 <0xFF 0xC0 0xD4 0x01 0x00 0xFF 0x10 0x27 0x00 0x00>;
+			hdmi_connector: hdmi-connector {
+				compatible = "hdmi-connector";
+				type = "a";
+				port {
+					hdmi_connector_in: endpoint {
+						remote-endpoint = <&lt9611_hdmi_out>;
+					};
 				};
-
 			};
 		};
 	};
 
 	fragment@1 {
-
-		target-path = "/soc/apb@f7e80000/i2c@1c00";
+		target-path = "/soc/apb@f7e80000/i2c@2000";
 
 		__overlay__ {
-			expander2: gpio@44 {
-				compatible = "fcs,fxl6408";
-				reg = <0x44>;
-				gpio-controller;
-				#gpio-cells = <2>;
-			};
-			dsi_hdmi_lt9611_bridge {
-				compatible = "syna-bridge,lt9611";
+			/*
+			 * LT9611 DSI-to-HDMI bridge — upstream lontium,lt9611 driver.
+			 * Driver discovers the DSI host via port@0 and the connector
+			 * via port@2. Display modes are read from monitor EDID.
+			 *
+			 * reset-gpios: GPIO 4 active-low 
+			 */
+			lt9611: lt9611@3b {
+				compatible = "lontium,lt9611";
+				reg = <0x3b>;
+				enable-gpios = <&expander4 6 GPIO_ACTIVE_HIGH>;
+				reset-gpios  = <&expander4 4 GPIO_ACTIVE_HIGH>;
 				status = "okay";
-				reg = <0x3B>;
-				enable-gpio = <&expander2 6 GPIO_ACTIVE_HIGH>;
+				interrupt-parent = <&porta>;
+				interrupts = <0 IRQ_TYPE_LEVEL_HIGH>;
+				Vid_mode = /bits/ 8 <2>;
+				Byte_clk = <148500>;
+
+				ports {
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					port@0 {	/* DSI input from Syna DRM host */
+						reg = <0>;
+						lt9611_dsi_in: endpoint {
+							remote-endpoint = <&dsi_out>;
+						};
+					};
+
+					port@2 {	/* HDMI output to connector */
+						reg = <2>;
+						lt9611_hdmi_out: endpoint {
+							remote-endpoint = <&hdmi_connector_in>;
+						};
+					};
+				};
+			};
+		};
+	};
+
+/*
+ * Wire the Syna DRM DSI output to the LT9611 bridge input.
+ * Endpoint graph allows syna_get_dsi_dt_node() (for_each_endpoint_of_node)
+ * to discover lt9611 as the DSI sink, and lontium driver to call
+ * of_find_mipi_dsi_host_by_node() back on the DRM host node.
+ *
+ * The legacy syna-bridge,lt9611 platform node in the base DTS is disabled
+ * so only the upstream I2C driver path is active.
+ */
+	fragment@2 {
+		target = <&drm>;
+
+		__overlay__ {
+			status = "okay";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					dsi_out: endpoint {
+						remote-endpoint = <&lt9611_dsi_in>;
+					};
+				};
 			};
 		};
 	};

@@ -1,0 +1,84 @@
+/*
+ * Device-tree overlay for the Waveshare 10.1" DSI Touch (A) panel
+ *
+ *   Display IC : Jadard JD9365 (1280x800 native portrait, MIPI-DSI 2-lane)
+ *   Touch IC   : Goodix GT9271
+ *   Panel MCU  : Waveshare touchscreen panel regulator (I2C @ 0x45)
+ *
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+
+
+/ {
+	fragment@0 {
+		target = <&drm>;
+
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			panel@0 {
+				compatible = "waveshare,10.1-dsi-touch-a";
+				reg = <0>;
+				status = "okay";
+
+				reset-gpios = <&display_mcu 1 GPIO_ACTIVE_HIGH>;
+				iovcc-gpios = <&display_mcu 4 GPIO_ACTIVE_HIGH>;
+				avdd-gpios = <&display_mcu 0 GPIO_ACTIVE_HIGH>;
+				backlight = <&display_mcu>;
+				panel-orientation = "normal";
+
+				port {
+					panel_dsi_in: endpoint {
+						remote-endpoint = <&drm_dsi_out>;
+					};
+				};
+			};
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					drm_dsi_out: endpoint {
+						remote-endpoint = <&panel_dsi_in>;
+					};
+				};
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <&i2c0>;
+
+		__overlay__ {
+			clock-frequency = <100000>;
+
+			display_mcu: display_mcu@45 {
+				compatible = "waveshare,touchscreen-panel-regulator";
+				reg = <0x45>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				/*
+				 * BL_ENABLE (BIT 2) on the panel MCU's own gpio_chip.
+				 * The waveshare-panel-regulator driver toggles this from
+				 * its backlight update_status() to gate the backlight on
+				 * and off; without it only the PWM register is updated.
+				 */
+				enable-gpios = <&display_mcu 2 GPIO_ACTIVE_HIGH>;
+			};
+
+			touch: goodix@5d {
+				compatible = "goodix,gt9271";
+				status = "okay";
+				reg = <0x5d>;
+				reset-gpios = <&display_mcu 9 GPIO_ACTIVE_HIGH>;
+			};
+		};
+	};
+};
