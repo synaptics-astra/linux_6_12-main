@@ -93,7 +93,7 @@ static struct lt9611 *bridge_to_lt9611(struct drm_bridge *bridge)
 static int lt9611_mipi_input_analog(struct lt9611 *lt9611)
 {
 	const struct reg_sequence reg_cfg[] = {
-		{ 0x8106, 0x40 }, /* port A rx current */
+		{ 0x8106, 0x60 }, /* port A rx current */
 		{ 0x810a, 0xfe }, /* port A ldo voltage set */
 		{ 0x810b, 0xbf }, /* enable port A lprx */
 		{ 0x8111, 0x40 }, /* port B rx current */
@@ -821,6 +821,7 @@ static void lt9611_bridge_atomic_pre_enable(struct drm_bridge *bridge,
 {
 	struct lt9611 *lt9611 = bridge_to_lt9611(bridge);
 	static const struct reg_sequence reg_cfg[] = {
+		{ 0x80ee, 0x01 },
 		{ 0x8102, 0x12 },
 		{ 0x8123, 0x40 },
 		{ 0x8130, 0xea },
