@@ -205,7 +205,7 @@
 				reg = <0xe5025b00 0x10>, <0xe5025c00 0xa4>;
 			};
 
-			uart0: uart@e5030000 {
+			uart0: serial@e5030000 {
 				compatible = "snps,dw-apb-uart";
 				reg = <0xe5030000 0x100>;
 				interrupts = <GIC_SPI 130 IRQ_TYPE_LEVEL_HIGH>;
@@ -217,7 +217,7 @@
 				status = "disabled";
 			};
 
-			uart1: uart@e5031000 {
+			uart1: serial@e5031000 {
 				compatible = "snps,dw-apb-uart";
 				reg = <0xe5031000 0x100>;
 				interrupts = <GIC_SPI 131 IRQ_TYPE_LEVEL_HIGH>;
@@ -229,7 +229,7 @@
 				status = "disabled";
 			};
 
-			uart2: uart@e5032000 {
+			uart2: serial@e5032000 {
 				compatible = "snps,dw-apb-uart";
 				reg = <0xe5032000 0x100>;
 				interrupts = <GIC_SPI 132 IRQ_TYPE_LEVEL_HIGH>;
@@ -241,7 +241,7 @@
 				status = "disabled";
 			};
 
-			uart3: uart@e5033000 {
+			uart3: serial@e5033000 {
 				compatible = "snps,dw-apb-uart";
 				reg = <0xe5033000 0x100>;
 				interrupts = <GIC_SPI 133 IRQ_TYPE_LEVEL_HIGH>;
@@ -727,7 +727,7 @@
 			interrupts = <GIC_PPI 9 (GIC_CPU_MASK_SIMPLE(4) | IRQ_TYPE_LEVEL_HIGH)>;
 		};
 
-		uart4: uart@f7f00000 {
+		uart4: serial@f7f00000 {
 			compatible = "snps,dw-apb-uart";
 			reg = <0xf7f00000 0x100>;
 			interrupts = <GIC_SPI 19 IRQ_TYPE_LEVEL_HIGH>;
@@ -738,7 +738,7 @@
 			status = "disabled";
 		};
 
-		uart5: uart@f7f01000 {
+		uart5: serial@f7f01000 {
 			compatible = "snps,dw-apb-uart";
 			reg = <0xf7f01000 0x100>;
 			interrupts = <GIC_SPI 20 IRQ_TYPE_LEVEL_HIGH>;
@@ -749,7 +749,7 @@
 			status = "disabled";
 		};
 
-		uart6: uart@f7f02000 {
+		uart6: serial@f7f02000 {
 			compatible = "snps,dw-apb-uart";
 			reg = <0xf7f02000 0x100>;
 			interrupts = <GIC_SPI 21 IRQ_TYPE_LEVEL_HIGH>;
@@ -760,7 +760,7 @@
 			status = "disabled";
 		};
 
-		uart7: uart@f7f03000 {
+		uart7: serial@f7f03000 {
 			compatible = "snps,dw-apb-uart";
 			reg = <0xf7f03000 0x100>;
 			interrupts = <GIC_SPI 22 IRQ_TYPE_LEVEL_HIGH>;
