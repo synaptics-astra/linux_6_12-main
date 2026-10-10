@@ -293,7 +293,7 @@
 				status = "disabled";
 			};
 
-			i3c0: i3c-master@e5037000 {
+			i3c0: i3c@e5037000 {
 				compatible = "snps,dw-i3c-master-1.00a";
 				#address-cells = <3>;
 				#size-cells = <0>;
