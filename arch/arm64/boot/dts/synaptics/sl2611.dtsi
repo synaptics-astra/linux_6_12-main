@@ -397,7 +397,6 @@
 				clocks = <&sm_clk CLK_SER_XSPI>, <&sm_clk CLK_CFG_XSPI>, <&sm_clk CLK_AXI_XSPI>;
 				clock-names = "xspiclk", "pclk", "axiclk";
 				resets = <&sm_chip 0x4 0 1 0>, <&sm_chip 0x4 1 1 0>, <&sm_chip 0x4 2 1 0>;
-				reset-names = "arstn", "prstn", "srstn";
 				status = "disabled";
 			};
 
