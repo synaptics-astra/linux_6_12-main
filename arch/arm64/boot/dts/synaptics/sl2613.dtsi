@@ -11,7 +11,7 @@
 	compatible = "syna,sl2613";
 
 	soc {
-		sm {
+		sm-bus {
 			can0: can@e5060000 {
 				compatible = "arasan,canfd";
 				reg = <0xe5060000 0x1000>;
