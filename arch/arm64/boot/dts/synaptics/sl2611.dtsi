@@ -300,7 +300,6 @@
 				reg = <0xe5037000 0x1000>;
 				interrupts = <GIC_SPI 129 IRQ_TYPE_LEVEL_HIGH>;
 				resets = <&sm_chip 0x0 13 1 0>, <&sm_chip 0x0 12 1 0>;
-				reset-names = "core_rst", "apb_rst";
 				clocks = <&sm_clk CLK_SER_I3C>, <&sm_clk CLK_CFG_I3C>;
 				clock-names = "core", "apb";
 				status = "disabled";
