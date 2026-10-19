@@ -372,9 +372,7 @@ struct cdns_xspi_dev {
 	void __iomem *sdmabase;
 	void __iomem *xferbase;
 
-	struct reset_control *arstn;
-	struct reset_control *prstn;
-	struct reset_control *srstn;
+	struct reset_control *resets;
 
 	int irq;
 	int rd_dly;
@@ -1243,14 +1241,9 @@ static int cdns_xspi_transfer_one_message_b0(struct spi_controller *controller,
 
 static void cdns_xspi_sw_reset(struct cdns_xspi_dev *cdns_xspi)
 {
-	reset_control_assert(cdns_xspi->arstn);
-	reset_control_assert(cdns_xspi->prstn);
-	reset_control_assert(cdns_xspi->srstn);
-
+	reset_control_assert(cdns_xspi->resets);
 	udelay(10);
-	reset_control_deassert(cdns_xspi->arstn);
-	reset_control_deassert(cdns_xspi->prstn);
-	reset_control_deassert(cdns_xspi->srstn);
+	reset_control_deassert(cdns_xspi->resets);
 }
 
 static int cdns_xspi_probe(struct platform_device *pdev)
@@ -1346,23 +1339,9 @@ static int cdns_xspi_probe(struct platform_device *pdev)
 		}
 	}
 
-	cdns_xspi->arstn = devm_reset_control_get_optional(&pdev->dev, "arstn");
-	if (IS_ERR(cdns_xspi->arstn)) {
-		dev_err(dev, "Failed to get arstn!\n");
-		return PTR_ERR(cdns_xspi->arstn);
-	}
-
-	cdns_xspi->prstn = devm_reset_control_get_optional(&pdev->dev, "prstn");
-	if (IS_ERR(cdns_xspi->prstn)) {
-		dev_err(dev, "Failed to get prstn!\n");
-		return PTR_ERR(cdns_xspi->prstn);
-	}
-
-	cdns_xspi->srstn = devm_reset_control_get_optional(&pdev->dev, "srstn");
-	if (IS_ERR(cdns_xspi->srstn)) {
-		dev_err(dev, "Failed to get srstn!\n");
-		return PTR_ERR(cdns_xspi->srstn);
-	}
+	cdns_xspi->resets = devm_reset_control_array_get_optional_exclusive(&pdev->dev);
+	if (IS_ERR(cdns_xspi->resets))
+		return PTR_ERR(cdns_xspi->resets);
 
 	device_property_read_u32(&pdev->dev, "cdns,phy-rd-delay", &rd_dly);
 	dev_info(dev, "xspi phy-rd-delay = %u\n", rd_dly);
@@ -1418,9 +1397,7 @@ static int cdns_xspi_suspend(struct device *dev)
 	if (ret)
 		return ret;
 
-	reset_control_assert(cdns_xspi->arstn);
-	reset_control_assert(cdns_xspi->prstn);
-	reset_control_assert(cdns_xspi->srstn);
+	reset_control_assert(cdns_xspi->resets);
 
 	return 0;
 }
@@ -1429,9 +1406,7 @@ static int cdns_xspi_resume(struct device *dev)
 {
 	struct cdns_xspi_dev *cdns_xspi = dev_get_drvdata(dev);
 
-	reset_control_deassert(cdns_xspi->arstn);
-	reset_control_deassert(cdns_xspi->prstn);
-	reset_control_deassert(cdns_xspi->srstn);
+	reset_control_deassert(cdns_xspi->resets);
 
 	cdns_xspi_phy_config(cdns_xspi, cdns_xspi->rd_dly);
 
