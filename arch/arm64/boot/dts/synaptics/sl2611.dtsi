@@ -536,7 +536,7 @@
 		};
 
 		ethernet0: ethernet@f7a04000 {
-			compatible = "snps,dwmac-5.20";
+			compatible = "syna,sl2610-dwmac", "snps,dwmac-5.20";
 			reg = <0xf7a04000 0x2000>;
 			reg-names = "stmmaceth";
 			interrupts = <GIC_SPI 15 IRQ_TYPE_LEVEL_HIGH>;
@@ -548,6 +548,7 @@
 			snps,mtl-rx-config = <&mtl_rx_setup_0>;
 			snps,mtl-tx-config = <&mtl_tx_setup_0>;
 			snps,pbl = <32>;
+			syna,syscon = <&chip 0xa18>;
 			status = "disabled";
 
 			mtl_rx_setup_0: rx-queues-config {
@@ -622,8 +623,8 @@
 		};
 
 		chip: chip-control@f7e10000 {
-			compatible = "marvell,berlin4ct-chip-ctrl";
-			reg = <0xf7e10000 0x400>;
+			compatible = "marvell,berlin4ct-chip-ctrl", "syscon";
+			reg = <0xf7e10000 0x10000>;
 			#reset-cells = <4>;
 		};
 
