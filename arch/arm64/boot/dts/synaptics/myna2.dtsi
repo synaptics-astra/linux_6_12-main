@@ -794,11 +794,14 @@
 		};
 
 		nand0: nand@f7f10000 {
-			compatible = "cdns,hpnfc-dt";
-			reg = <0xf7f10000 0x10000>, <0xf7f00000 0x10000>, <0xf7aa0000 0x1000>, <0xf7ea0a10 0x10>;
+			compatible = "cdns,hp-nfc";
+			reg = <0xf7f10000 0x10000>, <0xf7f00000 0x10000>;
+			reg-names = "reg", "sdma";
+			#address-cells = <1>;
+			#size-cells = <0>;
 			interrupts = <GIC_SPI 106 IRQ_TYPE_LEVEL_HIGH>;
 			clocks = <&clk CLK_NFCCORE>, <&clk CLK_NFCECC>, <&gateclk CLK_NFCSYS>;
-			clock-names = "core", "ecc", "sys";
+			clock-names = "nf_clk", "ecc", "sys";
 			resets = <&chip 0x680 8 0 0>, <&chip 0x680 9 0 0>;
 			reset-names = "host", "reg";
 			status = "disabled";

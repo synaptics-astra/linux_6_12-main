@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * Copyright (C) 2026 Synaptics Incorporated
+ */
+
+/dts-v1/;
+
+#include "myna2-rdk.dts"
+
+/ {
+	model = "Synaptics Myna2 NAND RDK";
+	compatible = "syna,myna2-rdk-nand", "syna,myna2-rdk", "syna,myna2";
+};
+
+&sdhci0 {
+	status = "disabled";
+};
+
+&pinctrl {
+	nfale_pmux: nand-ale-pmux {
+		groups = "NFALE";
+		function = "nfale";
+	};
+
+	nflcs_pmux: nand-cs-pmux {
+		groups = "NFLCS";
+		function = "nflcs";
+	};
+};
+
+&nand0 {
+	status = "okay";
+	cdns,hw-scrambler;
+	pinctrl-names = "default";
+	pinctrl-0 = <&nfale_pmux>, <&nflcs_pmux>;
+
+	flash@0 {
+		reg = <0>;
+		label = "raw-nand";
+		nand-bus-width = <8>;
+		nand-ecc-mode = "hw";
+		nand-ecc-step-size = <2048>;
+		nand-ecc-strength = <48>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition_block0: partition@0 {
+				label = "block0";
+				reg = <0x00000000 0x00040000>; /* 256 KiB */
+				read-only;
+			};
+
+			partition_prebootloader: partition@40000 {
+				label = "pre-bootloader";
+				reg = <0x00040000 0x00400000>; /* 4 MiB */
+				read-only;
+			};
+
+			partition_cmboot_a: partition@440000 {
+				label = "cmboot_a";
+				reg = <0x00440000 0x01000000>; /* 16 MiB */
+				read-only;
+			};
+
+			partition_cmboot_b: partition@1440000 {
+				label = "cmboot_b";
+				reg = <0x01440000 0x01000000>; /* 16 MiB */
+				read-only;
+			};
+
+			partition_rescue: partition@2440000 {
+				label = "rescue";
+				reg = <0x02440000 0x0ed00000>; /* 237 MiB */
+				read-only;
+			};
+
+			partition_rootfs: partition@11140000 {
+				label = "rootfs_a";
+				reg = <0x11140000 0x0ed00000>; /* 237 MiB */
+			};
+		};
+	};
+};
