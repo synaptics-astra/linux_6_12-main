@@ -19,6 +19,7 @@
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/property.h>
+#include <linux/reset.h>
 #include <linux/slab.h>
 
 /*
@@ -119,6 +120,7 @@
 
 /* ECC engine configuration register 0. */
 #define ECC_CONFIG_0				0x0428
+#define		ECC_CONFIG_0_SCRAMBLER_EN	BIT(4)
 /* Correction strength. */
 #define		ECC_CONFIG_0_CORR_STR		GENMASK(10, 8)
 /* Enable erased pages detection mechanism. */
@@ -460,6 +462,7 @@ struct cdns_nand_ctrl {
 	const struct cadence_nand_dt_devdata *caps1;
 	struct cdns_nand_caps caps2;
 	u8 ctrl_rev;
+	bool scrambler;
 	dma_addr_t dma_cdma_desc;
 	u8 *buf;
 	u32 buf_size;
@@ -579,7 +582,7 @@ static int cadence_nand_wait_for_value(struct cdns_nand_ctrl *cdns_ctrl,
 static int cadence_nand_set_ecc_enable(struct cdns_nand_ctrl *cdns_ctrl,
 				       bool enable)
 {
-	u32 reg;
+	u32 reg, mask = ECC_CONFIG_0_ECC_EN;
 
 	if (cadence_nand_wait_for_value(cdns_ctrl, CTRL_STATUS,
 					1000000,
@@ -587,11 +590,14 @@ static int cadence_nand_set_ecc_enable(struct cdns_nand_ctrl *cdns_ctrl,
 		return -ETIMEDOUT;
 
 	reg = readl_relaxed(cdns_ctrl->reg + ECC_CONFIG_0);
+	/* Raw transfers must bypass scrambling as well as ECC. */
+	if (cdns_ctrl->scrambler)
+		mask |= ECC_CONFIG_0_SCRAMBLER_EN;
 
 	if (enable)
-		reg |= ECC_CONFIG_0_ECC_EN;
+		reg |= mask;
 	else
-		reg &= ~ECC_CONFIG_0_ECC_EN;
+		reg &= ~mask;
 
 	writel_relaxed(reg, cdns_ctrl->reg + ECC_CONFIG_0);
 
@@ -969,7 +975,10 @@ static int cadence_nand_cdma_finish(struct cdns_nand_ctrl *cdns_ctrl)
 	if (desc_ptr->status & CDMA_CS_FAIL) {
 		status = cadence_nand_check_desc_error(cdns_ctrl,
 						       desc_ptr->status);
-		dev_err(cdns_ctrl->dev, ":CDMA error %x\n", desc_ptr->status);
+		/* Scrambled reads check for erased pages before reporting ECC errors. */
+		if (!cdns_ctrl->scrambler || status != STAT_ECC_UNCORR ||
+		    (desc_ptr->status & (CDMA_CS_ERR | CDMA_CS_TOUT)))
+			dev_err(cdns_ctrl->dev, ":CDMA error %x\n", desc_ptr->status);
 	} else if (desc_ptr->status & CDMA_CS_COMP) {
 		/* Descriptor finished with no errors. */
 		if (desc_ptr->command_flags & CDMA_CF_CONT) {
@@ -1360,7 +1369,7 @@ static int cadence_nand_select_target(struct nand_chip *chip)
 	cadence_nand_set_ecc_strength(cdns_ctrl,
 				      cdns_chip->corr_str_idx);
 
-	cadence_nand_set_erase_detection(cdns_ctrl, true,
+	cadence_nand_set_erase_detection(cdns_ctrl, !cdns_ctrl->scrambler,
 					 chip->ecc.strength);
 
 	cdns_ctrl->curr_trans_type = -1;
@@ -1613,6 +1622,62 @@ static int cadence_nand_write_oob_raw(struct nand_chip *chip,
 	return cadence_nand_write_page_raw(chip, NULL, true, page);
 }
 
+/* Scrambled erased pages must be checked in their physical, unscrambled form. */
+static int cadence_nand_check_erased_page(struct nand_chip *chip, u8 *buf,
+					int oob_required, int page)
+{
+	struct cdns_nand_ctrl *ctrl = to_cdns_nand_ctrl(chip->controller);
+	struct cdns_nand_chip *cdns_chip = to_cdns_nand_chip(chip);
+	struct mtd_info *mtd = nand_to_mtd(chip);
+	u32 marker = mtd->writesize + cdns_chip->bbm_offs;
+	u32 offset = 0;
+	u16 bbm;
+	int i, ret, corrected = 0, max_bitflips = 0;
+
+	/* Read physical bytes without ECC or descrambling. */
+	ret = chip->ecc.read_page_raw(chip, NULL, false, page);
+	if (ret)
+		return ret;
+
+	for (i = 0; i < chip->ecc.steps; i++) {
+		u32 len = chip->ecc.size + chip->ecc.bytes;
+		u32 pos = offset, first;
+		u8 *tail = NULL;
+
+		/* The last sector also protects the free OOB data. */
+		if (i == chip->ecc.steps - 1)
+			len += cdns_chip->avail_oob_size;
+		first = len;
+		if (offset >= marker) {
+			pos += cdns_chip->bbm_len;
+		} else if (offset + len > marker) {
+			first = marker - offset;
+			tail = ctrl->buf + marker + cdns_chip->bbm_len;
+		}
+
+		/* Both sides of the BBM gap share one correction budget. */
+		ret = nand_check_erased_ecc_chunk(ctrl->buf + pos, first,
+						tail, len - first, NULL, 0,
+						chip->ecc.strength);
+		if (ret < 0)
+			return ret;
+		corrected += ret;
+		max_bitflips = max(max_bitflips, ret);
+		offset += len;
+	}
+
+	/* buf can alias ctrl->buf, so preserve the physical marker first. */
+	memcpy(&bbm, ctrl->buf + marker, sizeof(bbm));
+	memset(buf, 0xff, mtd->writesize);
+	if (oob_required) {
+		memset(chip->oob_poi, 0xff, mtd->oobsize);
+		memcpy(chip->oob_poi + cdns_chip->bbm_offs, &bbm, sizeof(bbm));
+	}
+	mtd->ecc_stats.corrected += corrected;
+
+	return max_bitflips;
+}
+
 static int cadence_nand_read_page(struct nand_chip *chip,
 				  u8 *buf, int oob_required, int page)
 {
@@ -1669,6 +1734,16 @@ static int cadence_nand_read_page(struct nand_chip *chip,
 
 	switch (status) {
 	case STAT_ECC_UNCORR:
+		if (cdns_ctrl->scrambler) {
+			int erased = cadence_nand_check_erased_page(chip, buf,
+								  oob_required, page);
+
+			if (erased >= 0)
+				return erased;
+			if (erased != -EBADMSG)
+				return erased;
+			dev_err(cdns_ctrl->dev, "uncorrectable ECC at page %d\n", page);
+		}
 		mtd->ecc_stats.failed++;
 		ecc_err_count++;
 		break;
@@ -2702,7 +2777,7 @@ static int cadence_nand_attach_chip(struct nand_chip *chip)
 	cadence_nand_set_ecc_strength(cdns_ctrl,
 				      cdns_chip->corr_str_idx);
 
-	cadence_nand_set_erase_detection(cdns_ctrl, true,
+	cadence_nand_set_erase_detection(cdns_ctrl, !cdns_ctrl->scrambler,
 					 chip->ecc.strength);
 
 	/* Override the default read operations. */
@@ -2993,7 +3068,7 @@ struct cadence_nand_dt {
 
 static const struct cadence_nand_dt_devdata cadence_nand_default = {
 	.if_skew = 0,
-	.has_dma = 1,
+	.has_dma = 0,
 };
 
 static const struct of_device_id cadence_nand_dt_ids[] = {
@@ -3007,6 +3082,9 @@ MODULE_DEVICE_TABLE(of, cadence_nand_dt_ids);
 
 static int cadence_nand_dt_probe(struct platform_device *ofdev)
 {
+	struct device *dev = &ofdev->dev;
+	struct reset_control *rst;
+	struct clk_bulk_data *clks;
 	struct resource *res;
 	struct cadence_nand_dt *dt;
 	struct cdns_nand_ctrl *cdns_ctrl;
@@ -3050,6 +3128,19 @@ static int cadence_nand_dt_probe(struct platform_device *ofdev)
 		return PTR_ERR(dt->clk);
 
 	cdns_ctrl->nf_clk_rate = clk_get_rate(dt->clk);
+
+	ret = devm_clk_bulk_get_all_enable(dev, &clks);
+	if (ret)
+		return ret;
+
+	rst = devm_reset_control_array_get_exclusive(dev);
+	if (IS_ERR(rst))
+		return PTR_ERR(rst);
+	ret = reset_control_reset(rst);
+	if (ret)
+		return ret;
+
+	cdns_ctrl->scrambler = device_property_read_bool(dev, "cdns,hw-scrambler");
 
 	ret = of_property_read_u32(ofdev->dev.of_node,
 				   "cdns,board-delay-ps", &val);
