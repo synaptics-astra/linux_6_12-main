@@ -35,6 +35,10 @@
 	#address-cells = <1>;
 	#size-cells = <0>;
 
+	bridge@0 {
+		status = "disabled";
+	};
+
 	panel@0 {
 		compatible = "waveshare,10.1-dsi-touch-a";
 		reg = <0>;
@@ -52,6 +56,14 @@
 			};
 		};
 	};
+};
+
+&panel_disp {
+	status = "disabled";
+};
+
+&bridge_reg {
+	status = "disabled";
 };
 
 &waveshare_panel {
